@@ -1,0 +1,16 @@
+{
+  "name": "SUOMSIANG CRYPTO BOT",
+  "short_name": "SUOMSIANG",
+  "description": "Qubic ecosystem dashboard, paper-trading bot, BPP9000 info and live charts",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#10141b",
+  "theme_color": "#10141b",
+  "lang": "th",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
