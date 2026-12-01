@@ -1,0 +1,1 @@
+{ "name": "suomsingcrypto-gta", "private": true, "scripts": { "build": "esbuild src/game.src.js --bundle --minify --target=es2019 --outfile=game.bundle.js" }, "devDependencies": { "esbuild": "0.21.5", "three": "0.160.0" } }

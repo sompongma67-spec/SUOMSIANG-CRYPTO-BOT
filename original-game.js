@@ -1,0 +1,72 @@
+import * as THREE from 'three';
+
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91b7c9);scene.fog=new THREE.Fog(0x91b7c9,130,560);
+const camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,1200);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.querySelector('#game').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9efff,0x58604c,1.8));const sun=new THREE.DirectionalLight(0xffe3bd,2.3);sun.position.set(-100,150,80);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-180;sun.shadow.camera.right=180;sun.shadow.camera.top=180;sun.shadow.camera.bottom=-180;scene.add(sun);
+const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.8});const asphalt=M(0x30383d),concrete=M(0x999a92),grass=M(0x526d4b),glass=new THREE.MeshStandardMaterial({color:0x78a5b6,roughness:.22,metalness:.2}),gold=M(0xf4bd45),dark=M(0x17232a);
+function mesh(parent,geo,mat,x=0,y=0,z=0){const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function box(parent,x,y,z,w,h,d,mat){return mesh(parent,new THREE.BoxGeometry(w,h,d),mat,x,y,z)}
+function cyl(parent,x,y,z,r,h,mat){return mesh(parent,new THREE.CylinderGeometry(r,r,h,12),mat,x,y,z)}
+const ground=mesh(scene,new THREE.PlaneGeometry(1100,1100),grass,0,-.18,0);ground.rotation.x=-Math.PI/2;
+// Large Bangkok road network (12 x 12 districts)
+for(let k=-6;k<=6;k++){let p=k*52;let a=mesh(scene,new THREE.PlaneGeometry(1100,17),asphalt,0,.005,p);a.rotation.x=-Math.PI/2;let b=mesh(scene,new THREE.PlaneGeometry(17,1100),asphalt,p,.006,0);b.rotation.x=-Math.PI/2;
+ for(let n=-520;n<520;n+=14){box(scene,n,.02,p,5,.025,.12,gold);box(scene,p,.02,n,.12,.025,5,gold);}}
+const facade=[0xcbbda7,0xd6d0c2,0x9eafb2,0xcaa88b,0x788f9b,0xe0d5c1,0xb8c6bd,0x9a9c9d].map(M);
+for(let gx=-6;gx<=6;gx++)for(let gz=-6;gz<=6;gz++){if(Math.abs(gx)===6||Math.abs(gz)===6)continue;for(let n=0;n<4;n++){let x=gx*52+(n%2?12:-12),z=gz*52+(n<2?-13:13);if(Math.hypot(x,z)<28)continue;let w=8+Math.random()*9,d=8+Math.random()*9,h=10+Math.random()*72;let b=box(scene,x,h/2,z,w,h,d,facade[Math.floor(Math.random()*facade.length)]);for(let yy=3;yy<h-1;yy+=4)for(let xx=-w/2+1;xx<w/2-1;xx+=2.8){let win=box(scene,x+xx,yy,z+d/2+.02,1.2,1.5,.05,glass);win.castShadow=false;}if(h>45){box(scene,x,h+1,z,w*.35,2,d*.35,M(0x586970));}}}
+// recognizable Thai city features: temple roofs, market stalls, elevated rail
+const temple=new THREE.Group();scene.add(temple);temple.position.set(-30,0,-38);box(temple,0,1,0,22,2,17,M(0xd7c6a5));for(let i=0;i<4;i++){let roof=box(temple,0,2.3+i*1.35,0,24-i*4,.55,18-i*3,M(i===3?0x9b3a31:0x2f6265));roof.rotation.z=.025;}mesh(temple,new THREE.ConeGeometry(1.2,7,8),gold,0,10,0);
+for(let i=0;i<12;i++){let x=30+i*4;box(scene,x,1.4,20,3,2.8,4,M(i%2?0xc35c3e:0x2e7470));box(scene,x,3,20,3.5,.3,4.5,M(0xe6a947));}
+// Skytrain elevated line and pillars
+for(let x=-240;x<245;x+=18){cyl(scene,x,5,-100,.42,10,M(0x6c7478));}box(scene,0,10,-100,500,.8,5,M(0x7c898d));box(scene,0,10.6,-100,500,.12,5,gold);
+// Streetlights, trees
+for(let i=-480;i<490;i+=40){for(const [x,z] of [[i,11],[11,i]]){cyl(scene,x,3,z,.12,6,dark);box(scene,x+.8,5.9,z,1.5,.12,.2,gold);}}
+function tree(x,z){cyl(scene,x,1.7,z,.3,3.4,M(0x65472e));mesh(scene,new THREE.SphereGeometry(2.2,10,8),M(0x34744b),x,4,z);}
+for(let i=-500;i<=500;i+=35){tree(i,15);tree(15,i);}
+// Detailed player/NPC humanoid with articulated limbs
+function human(shirtColor=0x286879,pantsColor=0x25303b){const g=new THREE.Group();const skin=M(0xc98f6d),shirt=M(shirtColor),pants=M(pantsColor),shoe=M(0x17191d);box(g,0,1.35,0,.72,.85,.4,shirt);mesh(g,new THREE.SphereGeometry(.27,16,12),skin,0,2,0);box(g,0,1.83,-.01,.36,.09,.34,M(0x20272b));const limbs=[];for(let x of [-.23,.23]){const leg=box(g,x,.53,0,.23,.72,.25,pants);const foot=box(g,x,.16,.08,.24,.18,.38,shoe);const arm=box(g,x*2,1.36,0,.2,.7,.22,skin);limbs.push(leg,arm);}g.userData.limbs=limbs;return g;}
+const player=human(0x247d8d,0x29333b);scene.add(player);player.position.set(0,0,8);
+const npcs=[];for(let i=0;i<42;i++){const p=human([0xb74e38,0x3e6f4d,0x536a9b,0xb38c43,0x765c8c][i%5],0x26313a);p.position.set((Math.random()-.5)*450,0,(Math.random()-.5)*450);p.userData.phase=Math.random()*6;p.userData.home=p.position.clone();scene.add(p);npcs.push(p);}
+// Vehicles with proper wheels
+function makeCar(color,type='car'){const g=new THREE.Group();box(g,0,.68,0,type==='bike'?1.15:2.25,.58,type==='bike'?.48:1.15,M(color));if(type==='car'){box(g,0,1.25,-.1,1.55,.68,1.05,glass);box(g,0,1.55,.4,1.35,.12,.15,M(0xb8dce6));for(let x of [-.9,.9])for(let z of [-.42,.42]){const w=mesh(g,new THREE.CylinderGeometry(.3,.3,.18,16),dark,x,.39,z);w.rotation.z=Math.PI/2;}}else{for(let z of [-.55,.55]){let w=mesh(g,new THREE.CylinderGeometry(.23,.23,.15,16),dark,0,.34,z);w.rotation.z=Math.PI/2;}box(g,0,1.02,0,.15,.55,.15,dark);}g.userData={type,speed:0};scene.add(g);return g;}
+const cars=[];const colors=[0xc64032,0x267e9d,0xe2ae32,0xddddda,0x202b35,0x378254];for(let i=0;i<12;i++){let c=makeCar(colors[i%colors.length]);c.position.set(-230+i*40,0,(i%2?13:-13));c.rotation.y=i%2?Math.PI/2:0;cars.push(c);}const bike=makeCar(0xdaa72f,'bike');bike.position.set(5,0,15);cars.push(bike);
+const police=makeCar(0x263b82);police.visible=false;police.position.set(120,0,120);
+let active=null, cash=2500, wanted=0, selected=0, house=false, missionIndex=0, missionStarted=false, weaponCooldown=0;
+const weaponNames=['ปืนพกจำลอง','ปืนยิงพลังงาน','อุปกรณ์ EMP'];const weaponColors=[0x2d3236,0x33b9d2,0x9b75e8];let weaponModels=[];
+function makeWeapon(i){let g=new THREE.Group();box(g,0,0,0,.16,.14,.65,M(weaponColors[i]));box(g,0,.1,-.12,.1,.09,.25,dark);return g;}
+for(let i=0;i<3;i++){let w=makeWeapon(i);w.position.set(.42,1.35,-.42);player.add(w);weaponModels.push(w);}function chooseWeapon(i){selected=i;weaponModels.forEach((w,j)=>w.visible=i===j);document.querySelector('#weapon').textContent='อุปกรณ์: '+weaponNames[i];}
+chooseWeapon(0);
+const missions=[{name:'รับพัสดุที่ตลาด',desc:'ไปยังตลาดริมถนนเพื่อรับพัสดุ',pos:new THREE.Vector3(30,0,20),reward:900},{name:'ส่งของย่านสุขุมวิท',desc:'นำพัสดุไปส่งที่จุดหมายสีทอง',pos:new THREE.Vector3(160,0,-110),reward:1400},{name:'ช่วยเหลือชาวเมือง',desc:'ไปถึงจุดนัดพบใกล้สถานีรถไฟฟ้า',pos:new THREE.Vector3(-150,0,110),reward:1800},{name:'หนีการไล่ล่า',desc:'ขับรถไปยังเซฟเฮาส์และสลัดตำรวจ',pos:new THREE.Vector3(210,0,190),reward:2200},{name:'ส่งภารกิจสุดท้าย',desc:'ไปยังจุดชมวิวริมแม่น้ำ',pos:new THREE.Vector3(-230,0,-210),reward:3500}];
+const marker=mesh(scene,new THREE.TorusGeometry(4,.28,10,36),gold,missions[0].pos.x,.5,missions[0].pos.z);marker.rotation.x=Math.PI/2;
+function refreshMission(){let m=missions[missionIndex];document.querySelector('#mission-title').textContent='ภารกิจ '+(missionIndex+1)+': '+m.name;document.querySelector('#mission-desc').textContent=m.desc;document.querySelector('#mission-status').textContent=missionIndex+' / 5';marker.position.set(m.pos.x,.5,m.pos.z);marker.visible=true;}
+refreshMission();
+function toast(s){let t=document.querySelector('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),2200);}
+document.querySelector('#mission-btn').onclick=()=>{missionStarted=true;toast('เริ่มภารกิจ: '+missions[missionIndex].name);document.querySelector('#mission-btn').textContent='ภารกิจกำลังดำเนิน';};
+document.querySelector('#house-btn').onclick=()=>{if(house){toast('คุณมีบ้านในกรุงเทพฯ แล้ว');return;}if(cash<5000){toast('เงินไม่พอ ต้องมี ฿5,000');return;}cash-=5000;house=true;document.querySelector('#money').textContent='฿ '+cash.toLocaleString('th-TH');toast('ซื้อบ้านสำเร็จ!');};
+function enter(){if(active){active=null;toast('ลงจากรถแล้ว');return;}let best=null,d=6;for(let c of cars){let n=c.position.distanceTo(player.position);if(n<d){d=n;best=c;}}if(best){active=best;toast(best.userData.type==='bike'?'ขึ้นมอเตอร์ไซค์แล้ว':'ขึ้นรถแล้ว');}else toast('เข้าใกล้รถก่อน');}
+function fire(){if(weaponCooldown>0)return;weaponCooldown=.35;wanted=Math.min(5,wanted+1);document.querySelector('#wanted').textContent='★'.repeat(wanted)+'☆'.repeat(5-wanted);const origin=player.position.clone().add(new THREE.Vector3(0,1.5,0));const dir=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));const bolt=mesh(scene,new THREE.SphereGeometry(.13,8,8),M(weaponColors[selected]),origin.x,origin.y,origin.z);bolt.userData.life=1.1;bolt.userData.dir=dir;bolts.push(bolt);police.visible=true;toast('ใช้งาน '+weaponNames[selected]+' • ตำรวจเริ่มค้นหา');}
+const bolts=[];addEventListener('click',e=>{if(e.target.tagName==='BUTTON')return;fire();});
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')e.preventDefault();if(e.key.toLowerCase()==='e')enter();if(e.key.toLowerCase()==='f'&&active){let i=cars.indexOf(active);active=cars[(i+1)%cars.length];toast('เปลี่ยนยานพาหนะ');}if(['1','2','3'].includes(e.key))chooseWeapon(Number(e.key)-1);if(e.key.toLowerCase()==='j')fire();});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('.pad button').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false));});
+document.querySelectorAll('.actions button').forEach(b=>b.addEventListener('click',()=>{let a=b.dataset.act;if(a==='enter')enter();if(a==='jump')keys[' ']=true;if(a==='run')keys.shift=!keys.shift;if(a==='fire')fire();}));
+let yaw=0,pointer=false,lx=0,ly=0;renderer.domElement.addEventListener('pointerdown',e=>{pointer=true;lx=e.clientX;ly=e.clientY;});addEventListener('pointerup',()=>pointer=false);addEventListener('pointermove',e=>{if(pointer&&e.pointerType==='mouse'&&document.pointerLockElement===renderer.domElement){yaw-=(e.movementX||0)*.003;}});renderer.domElement.addEventListener('click',()=>{if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();});
+const clock=new THREE.Clock();
+function update(dt){weaponCooldown=Math.max(0,weaponCooldown-dt);
+ const f=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)),r=new THREE.Vector3(f.z,0,-f.x);let move=new THREE.Vector3();if(keys.w||keys.arrowup)move.add(f);if(keys.s||keys.arrowdown)move.sub(f);if(keys.d||keys.arrowright)move.add(r);if(keys.a||keys.arrowleft)move.sub(r);if(move.lengthSq())move.normalize();
+ if(active){active.userData.speed+=(keys.w?1:keys.s?-1:0)*dt*13;active.userData.speed*=Math.pow(.96,dt*60);active.userData.speed=THREE.MathUtils.clamp(active.userData.speed,-7,active.userData.type==='bike'?26:20);if(keys.a)active.rotation.y+=dt*1.5;if(keys.d)active.rotation.y-=dt*1.5;active.translateZ(active.userData.speed*dt);player.position.copy(active.position);player.rotation.y=active.rotation.y;}
+ else{player.position.addScaledVector(move,(keys.shift?11:5.5)*dt);if(move.lengthSq())player.rotation.y=Math.atan2(move.x,move.z);if(keys[' ']&&player.position.y<=.01)player.userData.vy=6;player.userData.vy=(player.userData.vy||0)-17*dt;player.position.y=Math.max(0,player.position.y+(player.userData.vy||0)*dt);if(player.position.y===0)player.userData.vy=0;}
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-510,510);player.position.z=THREE.MathUtils.clamp(player.position.z,-510,510);
+ // Ambient NPC pedestrians
+ for(let p of npcs){p.userData.phase+=dt*.55;p.position.x=p.userData.home.x+Math.sin(p.userData.phase)*3;p.position.z=p.userData.home.z+Math.cos(p.userData.phase*.8)*3;p.rotation.y=Math.atan2(Math.cos(p.userData.phase),-Math.sin(p.userData.phase));}
+ // traffic vehicles move along roads and loop through city
+ for(let c of cars){if(c!==active){c.position.x+=Math.sin(c.rotation.y)*dt*5;c.position.z+=Math.cos(c.rotation.y)*dt*5;if(c.position.x>540)c.position.x=-540;if(c.position.x< -540)c.position.x=540;if(c.position.z>540)c.position.z=-540;if(c.position.z< -540)c.position.z=540;}}
+ if(missionStarted&&missionIndex<missions.length&&player.position.distanceTo(missions[missionIndex].pos)<7){cash+=missions[missionIndex].reward;document.querySelector('#money').textContent='฿ '+cash.toLocaleString('th-TH');toast('ภารกิจสำเร็จ! +฿'+missions[missionIndex].reward);missionIndex++;missionStarted=false;if(missionIndex<missions.length)refreshMission();else{marker.visible=false;document.querySelector('#mission-title').textContent='จบเนื้อเรื่องหลักแล้ว!';document.querySelector('#mission-desc').textContent='สำรวจกรุงเทพฯ ได้อย่างอิสระ';document.querySelector('#mission-status').textContent='5 / 5';document.querySelector('#mission-btn').textContent='จบเกม';}}
+ for(let i=bolts.length-1;i>=0;i--){let b=bolts[i];b.position.addScaledVector(b.userData.dir,dt*45);b.userData.life-=dt;if(b.userData.life<=0){scene.remove(b);bolts.splice(i,1);}}
+ if(wanted>0){let d=player.position.clone().sub(police.position);if(d.length()>5){d.normalize();police.position.addScaledVector(d,dt*(5+wanted*1.3));police.lookAt(player.position.x,0,player.position.z);}else if(d.length()<4){wanted=0;police.visible=false;document.querySelector('#wanted').textContent='☆☆☆☆☆';toast('หลบหนีการค้นหาได้แล้ว');}}
+ const target=player.position.clone().add(new THREE.Vector3(0,1.4,0));const offset=new THREE.Vector3(-Math.sin(yaw)*8,4.3,-Math.cos(yaw)*8);camera.position.lerp(target.clone().add(offset),1-Math.pow(.001,dt));camera.lookAt(target);
+ document.querySelector('#vehicle').textContent=active?(active.userData.type==='bike'?'🏍️ มอเตอร์ไซค์':'🚘 รถยนต์'):'เดินเท้า';document.querySelector('#location').textContent=Math.abs(player.position.x)<100&&Math.abs(player.position.z)<100?'BANGKOK • CITY CENTER':'BANGKOK • OUTER DISTRICT';
+ marker.rotation.z+=dt*.8;
+}
+function animate(){requestAnimationFrame(animate);update(Math.min(clock.getDelta(),.04));renderer.render(scene,camera);}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity=0;setTimeout(()=>l.remove(),600);toast('ยินดีต้อนรับสู่ GTA Thailand!');},1400);

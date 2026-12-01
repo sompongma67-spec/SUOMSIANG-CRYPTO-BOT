@@ -1,5 +1,6 @@
-// Service worker: caches the app shell only. Live data (prices, APIs) is never cached.
-const CACHE = 'suomsiang-v1';
+// Service worker: network-first for same-origin files (so updates arrive), cache as offline fallback.
+// Cross-origin requests (APIs, CDN) are never touched.
+const CACHE = 'suomsiang-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -9,11 +10,9 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
-  if (r.method !== 'GET' || u.origin !== location.origin) return; // never touch API / CDN requests
-  if (r.mode === 'navigate') { // network first so updates arrive, cache as offline fallback
-    e.respondWith(fetch(r).then(res => { caches.open(CACHE).then(c => c.put('./index.html', res.clone())); return res; })
-      .catch(() => caches.match('./index.html')));
-    return;
-  }
-  e.respondWith(caches.match(r).then(hit => hit || fetch(r).then(res => { caches.open(CACHE).then(c => c.put(r, res.clone())); return res; })));
+  if (r.method !== 'GET' || u.origin !== location.origin) return;
+  e.respondWith(
+    fetch(r).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(r, copy)); } return res; })
+      .catch(() => caches.match(r).then(hit => hit || (r.mode === 'navigate' && r.destination === 'document' ? caches.match('./index.html') : Response.error())))
+  );
 });
